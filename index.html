@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=375, initial-scale=1" />
+    <meta name="x-ogp-key" content="95112b84-3f10-41be-be4b-57f64f655a02" id="ogp-key-meta" />
+    <title>Super Jumper Hardened</title>
+    <style>
+      body {
+        margin: 0;
+        background: #0a0a0a;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100dvh;
+        overflow: hidden;
+      }
+      canvas {
+        background: linear-gradient(180deg, #1a0d2e 0%, #16213e 50%, #0f3460 100%);
+        width: 375px;
+        height: 100dvh;
+      }
+      #gameover {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 375px;
+        height: 100dvh;
+        background: rgba(10, 10, 10, 0.9);
+        color: #bb86fc;
+        font-size: 32px;
+        display: none;
+        text-align: center;
+        padding-top: 200px;
+        box-sizing: border-box;
+        cursor: pointer;
+        text-shadow: 0 0 10px #bb86fc;
+      }
+      #ogp-toast {
+        position: absolute;
+        bottom: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(10, 10, 10, 0.85);
+        color: #bb86fc;
+        padding: 8px 12px;
+        border-radius: 8px;
+        font: 14px/1.2 sans-serif;
+        display: none;
+        border: 1px solid #bb86fc;
+        box-shadow: 0 0 15px rgba(187, 134, 252, 0.3);
+      }
+      #loading {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 375px;
+        height: 100dvh;
+        background: linear-gradient(180deg, #1a0d2e 0%, #16213e 50%, #0f3460 100%);
+        color: #bb86fc;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-family: sans-serif;
+        z-index: 1000;
+      }
+      #loading h2 {
+        font-size: 28px;
+        margin-bottom: 20px;
+        text-shadow: 0 0 10px #bb86fc;
+      }
+      #loading-progress {
+        width: 200px;
+        height: 6px;
+        background: rgba(187, 134, 252, 0.2);
+        border-radius: 3px;
+        overflow: hidden;
+        margin-bottom: 10px;
+      }
+      #loading-bar {
+        height: 100%;
+        background: linear-gradient(90deg, #bb86fc, #9c27b0);
+        width: 0%;
+        transition: width 0.3s ease;
+        box-shadow: 0 0 10px rgba(187, 134, 252, 0.5);
+      }
+      #loading-text {
+        font-size: 14px;
+        opacity: 0.8;
+      }
+      .spinner {
+        width: 40px;
+        height: 40px;
+        border: 3px solid rgba(187, 134, 252, 0.3);
+        border-top: 3px solid #bb86fc;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-bottom: 20px;
+      }
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+
+    <!-- OGP SDK -->
+    <script
+      src="https://cdn.opengameprotocol.com/opengame-sdk-latest.min.js"
+      nonce="MjQyNTM3Nzg0NiwyMTIxMjE1NjY1"
+    ></script>
+
+    <script nonce="MjQyNTM3Nzg0NiwyMTIxMjE1NjY1">
+      // =============================================================================
+      // OGP INTEGRATION FOR SUPER JUMPER HARDENED
+      // =============================================================================
+
+      const OGPManager = (() => {
+        const GAME_ID = "4738103e-b9b5-49c2-be98-85a6fb8a1fa0"; // Replace with your registered game ID
+        const PLAYER_ID = "placeholder-player-id"; // Replace with actual player ID (optional)
+
+        let ogp = null;
+        let initialized = false;
+        let gameSessionActive = false;
+
+        /**
+         * Initialize the OpenGameSDK
+         */
+        async function initOGP() {
+          if (initialized) return;
+
+          try {
+            console.log("🚀 Initializing OpenGameSDK...");
+
+            // SDK configuration
+            const sdkConfig = {
+              ui: {
+                usePointsWidget: true, // Enable the built-in points widget
+                theme: "dark", // Use dark theme to match game
+              },
+              logLevel: 2, // Set logging level (0=none, 1=errors, 2=warnings, 3=info)
+            };
+
+            // Create new OpenGameSDK instance
+            ogp = new OpenGameSDK(sdkConfig);
+
+            // Initialize with game and player data
+            const initData = {
+              gameId: GAME_ID,
+              playerId: PLAYER_ID,
+            };
+
+            await ogp.init(initData);
+            initialized = true;
+
+            // Set up SDK event listeners
+            setupSDKEventListeners();
+
+            console.log("✅ OpenGameSDK initialized successfully");
+          } catch (error) {
+            console.error("❌ OGP initialization error:", error);
+            throw error;
+          }
+        }
+
+        /**
+         * Set up SDK event listeners
+         */
+        function setupSDKEventListeners() {
+          if (!ogp) return;
+
+          // Fired when the SDK is fully initialized and ready for use
+          ogp.on("OnReady", () => {
+            console.log("🚀 OpenGameSDK is ready");
+          });
+
+          // Fired when a game session has been successfully started
+          ogp.on("OnSessionStarted", () => {
+            console.log("🔗 Game session started");
+            gameSessionActive = true;
+          });
+
+          // Fired when points are successfully saved
+          ogp.on("OnPointsSaved", (data) => {
+            console.log("💰 Points saved:", data);
+          });
+        }
+
+        /**
+         * Start a new game round
+         */
+        function startRound() {
+          console.log("🎮 Starting new game round");
+          gameSessionActive = true;
+        }
+
+        /**
+         * Add points during gameplay (real-time tracking)
+         */
+        function addPoints(points) {
+          if (!initialized || !ogp || !gameSessionActive) return;
+
+          try {
+            ogp.addPoints(points);
+          } catch (error) {
+            console.warn("Failed to add points:", error);
+          }
+        }
+
+        /**
+         * Save final score at game end
+         */
+        async function saveScore(finalScore) {
+          if (!initialized || !ogp) {
+            console.warn("OGP not initialized, cannot save score");
+            return { success: false, reason: "not_initialized" };
+          }
+
+          try {
+            console.log(`💾 Saving final score: ${finalScore}`);
+
+            // Save the final score to the SDK
+            const result = await ogp.savePoints(finalScore);
+
+            console.log("✅ Score saved successfully:", result);
+            gameSessionActive = false;
+
+            return {
+              success: true,
+              totalToday: result,
+              score: finalScore,
+            };
+          } catch (error) {
+            console.error("❌ Failed to save score:", error);
+            return {
+              success: false,
+              reason: "save_error",
+              error: error.message,
+            };
+          }
+        }
+
+        return {
+          initOGP,
+          startRound,
+          addPoints,
+          saveScore,
+        };
+      })();
+    </script>
+  </head>
+
+  <body>
+    <div id="loading">
+      <div class="spinner"></div>
+      <h2>Super Jumper Hardened</h2>
+      <div id="loading-progress">
+        <div id="loading-bar"></div>
+      </div>
+      <div id="loading-text">Loading assets...</div>
+    </div>
+    <canvas id="gameCanvas" width="375" height="667"></canvas>
+    <div id="gameover">GAME OVER<br /><span id="scoreDisplay"></span><br />Touch to Start</div>
+    <div id="ogp-toast"></div>
+
+    <script nonce="MjQyNTM3Nzg0NiwyMTIxMjE1NjY1">
+      // ====== Your original game (replace/add only necessary parts) ======
+      const CANVAS_WIDTH = 375,
+        CANVAS_HEIGHT = 667;
+      const PLATFORM_GAP = 120,
+        INITIAL_PLATFORM_GAP = 300;
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      let width = CANVAS_WIDTH,
+        height = CANVAS_HEIGHT;
+      const gameoverDiv = document.getElementById("gameover");
+      const scoreDisplay = document.getElementById("scoreDisplay");
+      const toast = document.getElementById("ogp-toast");
+      const loadingDiv = document.getElementById("loading");
+      const loadingBar = document.getElementById("loading-bar");
+      const loadingText = document.getElementById("loading-text");
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.style.display = "block";
+        setTimeout(() => (toast.style.display = "none"), 2000);
+      }
+
+      // Loading management
+      let assetsLoaded = 0;
+      let ogpInitialized = false;
+      const totalAssets = 3; // bgImg, enemyImg, playerImg
+      const totalSteps = 4; // 3 assets + 1 OGP init
+
+      function updateLoadingProgress() {
+        const currentProgress = assetsLoaded + (ogpInitialized ? 1 : 0);
+        const progress = (currentProgress / totalSteps) * 100;
+        loadingBar.style.width = progress + "%";
+
+        // Update loading text based on current step
+        if (assetsLoaded < totalAssets) {
+          loadingText.textContent = `Loading assets... (${assetsLoaded}/${totalAssets})`;
+        } else if (!ogpInitialized) {
+          loadingText.textContent = "Initializing OGP...";
+        } else {
+          loadingText.textContent = "Loading complete!";
+          setTimeout(() => {
+            loadingDiv.style.display = "none";
+          }, 500);
+        }
+      }
+
+      function onAssetLoaded() {
+        assetsLoaded++;
+        updateLoadingProgress();
+      }
+
+      function onOGPInitialized() {
+        ogpInitialized = true;
+        updateLoadingProgress();
+      }
+
+      const bgImg = new Image();
+      bgImg.onload = onAssetLoaded;
+      bgImg.onerror = onAssetLoaded; // Continue even on error
+      bgImg.src =
+        "https://api.dreamcore.gg/storage/v1/object/public/assets/a7546a58-8071-70fb-0069-eb2b93eb88a4/files/cja77gmh.png";
+
+      const enemyImg = new Image();
+      enemyImg.onload = onAssetLoaded;
+      enemyImg.onerror = onAssetLoaded;
+      enemyImg.src =
+        "https://odqcczjoaznmfpiywmoj-all.supabase.co/storage/v1/object/public/assets/a7546a58-8071-70fb-0069-eb2b93eb88a4/files/egq24xzu.png";
+
+      let platformCounter = 0;
+
+      const player = {
+        x: width / 2 - 15,
+        y: 0,
+        width: 30,
+        height: 30,
+        vx: 0,
+        vy: 0,
+        color: "#FFD700",
+        lives: 1,
+      };
+      const GRAVITY = 0.4,
+        JUMP_VELOCITY = -10,
+        HORIZONTAL_IMPULSE = 3,
+        FRICTION = 0.98;
+
+      let platforms = [];
+      const playerImg = new Image();
+      playerImg.onload = onAssetLoaded;
+      playerImg.onerror = onAssetLoaded;
+      let showTutorial = true,
+        tutorialTimer = 120;
+      playerImg.src =
+        "https://odqcczjoaznmfpiywmoj-all.supabase.co/storage/v1/object/public/assets/a7546a58-8071-70fb-0069-eb2b93eb88a4/files/zdwneuzf.png";
+      let enemies = [];
+      let score = 0;
+      let gameOver = false;
+
+      let invincible = false,
+        invincibleTimer = 0;
+
+      let clouds = [];
+      initClouds();
+      let nextSidePlatformY;
+
+      // Added: Kill count (for correlation/detection)
+      let enemiesKilledThisRound = 0;
+
+      function initPlatforms() {
+        platforms = [];
+        enemies = [];
+        platforms.push({ x: 0, y: height - 20, width: width, height: 20, type: "ground" });
+        for (let y = height - PLATFORM_GAP; y > -2000; y -= PLATFORM_GAP) {
+          const platWidth = 80,
+            platX = Math.random() * (width - platWidth);
+          platforms.push({ x: platX, y, width: platWidth, height: 10, type: "normal" });
+          platformCounter++;
+          if (Math.random() < 0.3)
+            enemies.push({
+              x: platX + platWidth / 2 - 15,
+              y: y - 30,
+              width: 30,
+              height: 30,
+              color: "#ff073a",
+            });
+        }
+      }
+      function initClouds() {
+        clouds = [];
+        for (let i = 0; i < 5; i++)
+          clouds.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            size: 30 + Math.random() * 50,
+          });
+      }
+      function setSafePlayerStart() {
+        const safeY = height - 60;
+        player.y = safeY;
+        while (platforms.some((plat) => rectIntersect(player, plat))) player.y -= 5;
+      }
+      function adjustInitialPlatforms() {
+        platforms = platforms.filter((plat) =>
+          plat.y < player.y ? plat.y < player.y - INITIAL_PLATFORM_GAP : true
+        );
+      }
+
+      function loseLife() {
+        if (invincible) return;
+        player.lives--;
+        if (player.lives <= 0) {
+          endGame();
+          return;
+        }
+        invincible = true;
+        invincibleTimer = 60;
+      }
+
+      async function restartGame() {
+        gameOver = false;
+        player.x = width / 2 - 15;
+        player.vx = 0;
+        player.vy = 0;
+        player.lives = 1;
+        score = 0;
+        invincible = false;
+        showTutorial = true;
+        platformCounter = 0;
+        invincibleTimer = 0;
+        enemiesKilledThisRound = 0;
+        update.lastScore = 0; // Reset score tracking for OGP
+        initClouds();
+        initPlatforms();
+        setSafePlayerStart();
+        adjustInitialPlatforms();
+        nextSidePlatformY = Math.min(...platforms.map((p) => p.y)) - 200;
+        gameoverDiv.style.display = "none";
+        tutorialTimer = 120;
+
+        // Initialize OGP at game start
+        if (!ogpInitialized) {
+          try {
+            await OGPManager.initOGP();
+            onOGPInitialized();
+          } catch (error) {
+            console.warn("OGP initialization failed:", error);
+            onOGPInitialized(); // Continue even if OGP fails
+          }
+        }
+
+        // Start new game round
+        OGPManager.startRound();
+        requestAnimationFrame(gameLoop);
+      }
+
+      canvas.addEventListener("touchstart", (e) => {
+        if (gameOver) return;
+        e.preventDefault();
+        showTutorial = false;
+        const rect = canvas.getBoundingClientRect();
+        const touchX = e.touches[0].clientX - rect.left;
+        player.vy = JUMP_VELOCITY;
+        player.vx = touchX < width / 2 ? -HORIZONTAL_IMPULSE : HORIZONTAL_IMPULSE;
+      });
+      document.addEventListener("keydown", (e) => {
+        if (gameOver) return;
+        showTutorial = false;
+        if (e.code === "ArrowLeft") {
+          player.vy = JUMP_VELOCITY;
+          player.vx = -HORIZONTAL_IMPULSE;
+        } else if (e.code === "ArrowRight") {
+          player.vy = JUMP_VELOCITY;
+          player.vx = HORIZONTAL_IMPULSE;
+        }
+      });
+
+      gameoverDiv.addEventListener("touchstart", () => restartGame());
+      gameoverDiv.addEventListener("click", () => restartGame());
+
+      function rectIntersect(a, b) {
+        return !(
+          a.x + a.width < b.x ||
+          a.x > b.x + b.width ||
+          a.y + a.height < b.y ||
+          a.y > b.y + b.height
+        );
+      }
+
+      const FPS = 60,
+        frameInterval = 1000 / FPS;
+      let lastFrameTime = 0;
+
+      function gameLoop(ts) {
+        if (gameOver) return;
+        const elapsed = ts - lastFrameTime;
+        if (elapsed > frameInterval) {
+          lastFrameTime = ts - (elapsed % frameInterval);
+          update();
+          draw();
+        }
+        requestAnimationFrame(gameLoop);
+      }
+
+      function update() {
+        const prevX = player.x,
+          prevY = player.y;
+
+        player.vy += GRAVITY;
+        player.x += player.vx;
+        player.y += player.vy;
+        player.vx *= FRICTION;
+        if (player.x < 0) {
+          player.x = 0;
+          player.vx = -player.vx;
+        }
+        if (player.x + player.width > width) {
+          player.x = width - player.width;
+          player.vx = -player.vx;
+        }
+
+        if (invincible) {
+          invincibleTimer--;
+          if (invincibleTimer <= 0) invincible = false;
+        }
+
+        // Enemy collision
+        for (let i = 0; i < enemies.length; i++) {
+          const enemy = enemies[i];
+          if (rectIntersect(player, enemy)) {
+            if (prevY + player.height <= enemy.y + 5 && player.vy > 0) {
+              enemies.splice(i, 1);
+              if (player.lives < 3) player.lives++;
+              score += 100;
+              enemiesKilledThisRound++;
+              i--;
+            } else if (
+              (prevX + player.width <= enemy.x + 5 && player.vx > 0) ||
+              (prevX >= enemy.x + enemy.width - 5 && player.vx < 0)
+            ) {
+              enemies.splice(i, 1);
+              if (player.lives < 3) player.lives++;
+              score += 100;
+              enemiesKilledThisRound++;
+              i--;
+            } else if (prevY >= enemy.y + enemy.height - 5 && player.vy < 0) {
+              enemies.splice(i, 1);
+              if (player.lives < 3) player.lives++;
+              score += 100;
+              enemiesKilledThisRound++;
+              i--;
+            } else {
+              loseLife();
+              return;
+            }
+          }
+        }
+
+        if (showTutorial) {
+          tutorialTimer--;
+          if (tutorialTimer <= 0) showTutorial = false;
+        }
+
+        // Platform collision
+        for (let i = 0; i < platforms.length; i++) {
+          const plat = platforms[i];
+          if (rectIntersect(player, plat)) {
+            const overlapX =
+              Math.min(player.x + player.width, plat.x + plat.width) - Math.max(player.x, plat.x);
+            const overlapY =
+              Math.min(player.y + player.height, plat.y + plat.height) - Math.max(player.y, plat.y);
+            if (overlapY < overlapX) {
+              if (prevY + player.height <= plat.y + 5 && player.vy > 0) {
+                player.y = plat.y - player.height;
+                player.vy = JUMP_VELOCITY;
+              } else {
+                loseLife();
+                return;
+              }
+            } else {
+              loseLife();
+              return;
+            }
+          }
+        }
+
+        // Upward scroll
+        if (player.y < height / 2) {
+          const dy = height / 2 - player.y;
+          player.y = height / 2;
+          platforms.forEach((p) => (p.y += dy));
+          clouds.forEach((c) => (c.y += dy * 0.5));
+          enemies.forEach((e) => (e.y += dy));
+          score += Math.floor(dy);
+        }
+
+        platforms = platforms.filter((p) => p.y <= height);
+        enemies = enemies.filter((e) => e.y <= height);
+        clouds.forEach((cloud) => {
+          if (cloud.y > height) cloud.y = -cloud.size;
+        });
+
+        platforms.forEach((plat) => {
+          if (plat.type === "moving") {
+            plat.x += plat.vx;
+            if (plat.x <= 0 || plat.x + plat.width >= width) {
+              plat.vx = -plat.vx;
+              plat.x = Math.max(0, Math.min(width - plat.width, plat.x));
+            }
+          }
+        });
+
+        let minY = Math.min(...platforms.map((p) => p.y));
+        while (minY > -height) {
+          const platWidth = 80,
+            platX = Math.random() * (width - platWidth);
+          const newY = minY - PLATFORM_GAP;
+          platforms.push({ x: platX, y: newY, width: platWidth, height: 10, type: "normal" });
+          platformCounter++;
+
+          let moving = false;
+          if (score >= 30000) moving = true;
+          else if (score >= 20000 && platformCounter % 2 === 0) moving = true;
+          else if (score >= 15000 && platformCounter % 3 === 0) moving = true;
+          else if (score >= 10000 && platformCounter % 5 === 0) moving = true;
+          else if (score >= 5000 && platformCounter % 10 === 0) moving = true;
+
+          if (moving) {
+            const movingPlatX = Math.random() * (width - platWidth);
+            const movingPlatY = newY - PLATFORM_GAP;
+            platforms.push({
+              x: movingPlatX,
+              y: movingPlatY,
+              width: platWidth,
+              height: 10,
+              type: "moving",
+              vx: (Math.random() > 0.5 ? 1 : -1) * (1 + Math.random() * 2),
+            });
+            minY = movingPlatY;
+          }
+
+          if (Math.random() < 0.3)
+            enemies.push({
+              x: platX + platWidth / 2 - 15,
+              y: newY - 30,
+              width: 30,
+              height: 30,
+              color: "#ff073a",
+            });
+          minY = newY;
+        }
+
+        if (player.y > height) loseLife();
+
+        // Track points in real-time (optional - for better user experience)
+        // Only add points for score increases to avoid duplicate tracking
+        if (score > (update.lastScore || 0)) {
+          const pointsGained = score - (update.lastScore || 0);
+          OGPManager.addPoints(pointsGained);
+        }
+        update.lastScore = score;
+      }
+
+      function endGame() {
+        gameOver = true;
+        scoreDisplay.textContent = `Score: ${score}`;
+        gameoverDiv.style.display = "block";
+
+        // Save final score to OGP
+        OGPManager.saveScore(score)
+          .then((result) => {
+            if (result.success) {
+              showToast(`🎉 Score saved: ${result.score} points!`);
+              console.log(`Total points today: ${result.totalToday}`);
+            } else {
+              showToast(`❌ Score save failed: ${result.reason}`);
+              console.warn("Failed to save score:", result);
+            }
+          })
+          .catch((error) => {
+            showToast(`❌ Score save error`);
+            console.error("Score save error:", error);
+          });
+      }
+
+      // Drawing system (unchanged from original)
+      function drawPlayer() {
+        const jumpScale = 1.5;
+        let scaleX = jumpScale,
+          scaleY = jumpScale,
+          rotation = 0;
+        if (player.vy < 0) {
+          scaleY = jumpScale * 1.2;
+          scaleX = jumpScale * 0.9;
+          rotation = -0.1;
+        } else if (player.vy > 2) {
+          scaleY = jumpScale * 0.9;
+          scaleX = jumpScale * 1.1;
+          rotation = 0.2;
+        }
+
+        const imageWidth = player.width * scaleX * 1.3;
+        const imageHeight = player.height * scaleY;
+        ctx.save();
+        ctx.globalAlpha = invincible ? 0.5 : 1;
+        const centerX = player.x + player.width / 2,
+          centerY = player.y + player.height / 2;
+        ctx.translate(centerX, centerY);
+        ctx.rotate(rotation);
+        ctx.drawImage(playerImg, -imageWidth / 2, -imageHeight / 2, imageWidth, imageHeight);
+        ctx.restore();
+      }
+      function drawEnemy(enemy) {
+        if (enemyImg.complete)
+          ctx.drawImage(enemyImg, enemy.x - 5, enemy.y - 5, enemy.width + 10, enemy.height + 10);
+        else {
+          ctx.beginPath();
+          ctx.moveTo(enemy.x + enemy.width / 2 - 8, enemy.y + enemy.height / 2 - 8);
+          ctx.lineTo(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2 - 5);
+          ctx.moveTo(enemy.x + enemy.width / 2 + 8, enemy.y + enemy.height / 2 - 8);
+          ctx.lineTo(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2 - 5);
+          ctx.stroke();
+        }
+      }
+      function drawPlatforms() {
+        platforms.forEach((plat) => {
+          if (plat.type === "ground") {
+            ctx.fillStyle = "#2d1b69";
+            ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+            ctx.strokeStyle = "#bb86fc";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(plat.x, plat.y, plat.width, plat.height);
+          } else {
+            ctx.fillStyle = "#2d1b69";
+            ctx.fillRect(plat.x, plat.y, plat.width, plat.height * 0.6);
+            ctx.fillStyle = "#1a0d2e";
+            ctx.fillRect(plat.x, plat.y + plat.height * 0.6, plat.width, plat.height * 0.4);
+            ctx.strokeStyle = "#bb86fc";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(plat.x, plat.y, plat.width, plat.height);
+            drawSpikes(plat);
+          }
+        });
+      }
+      function drawLifeIcon(x, y) {
+        ctx.drawImage(playerImg, x, y, 30, 30);
+      }
+      function drawSpikes(plat) {
+        const spikeH = 10,
+          spikeW = 10;
+        ctx.fillStyle = "#ff073a";
+        for (let sx = plat.x; sx < plat.x + plat.width; sx += spikeW) {
+          ctx.beginPath();
+          ctx.moveTo(sx, plat.y + plat.height);
+          ctx.lineTo(sx + spikeW / 2, plat.y + plat.height + spikeH);
+          ctx.lineTo(sx + spikeW, plat.y + plat.height);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      function drawClouds() {
+        ctx.fillStyle = "rgba(187,134,252,0.3)";
+        clouds.forEach((cloud) => {
+          ctx.beginPath();
+          ctx.arc(cloud.x, cloud.y, cloud.size / 2, 0, Math.PI * 2);
+          ctx.arc(
+            cloud.x + cloud.size * 0.4,
+            cloud.y - cloud.size * 0.1,
+            cloud.size / 3,
+            0,
+            Math.PI * 2
+          );
+          ctx.arc(
+            cloud.x - cloud.size * 0.4,
+            cloud.y - cloud.size * 0.1,
+            cloud.size / 3,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+        });
+      }
+      function drawTutorial() {
+        if (!showTutorial) return;
+        ctx.fillStyle = "rgba(10,10,10,0.7)";
+        ctx.fillRect(0, height / 2 - 100, width / 2 - 10, 200);
+        ctx.fillRect(width / 2 + 10, height / 2 - 100, width / 2 - 10, 200);
+        ctx.strokeStyle = "#bb86fc";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(0, height / 2 - 100, width / 2 - 10, 200);
+        ctx.strokeRect(width / 2 + 10, height / 2 - 100, width / 2 - 10, 200);
+        ctx.fillStyle = "#bb86fc";
+        ctx.font = "20px sans-serif";
+        ctx.fillText("TAP", width / 4 - 20, height / 2);
+        ctx.fillText("Jump Left", width / 4 - 40, height / 2 + 30);
+        ctx.fillText("TAP", (width * 3) / 4 - 20, height / 2);
+        ctx.fillText("Jump Right", (width * 3) / 4 - 40, height / 2 + 30);
+        drawArrow(width / 4, height / 2 - 50, -1);
+        drawArrow((width * 3) / 4, height / 2 - 50, 1);
+      }
+      function draw() {
+        const gradient = ctx.createLinearGradient(0, 0, 0, height);
+        gradient.addColorStop(0, "#1a0d2e");
+        gradient.addColorStop(0.5, "#16213e");
+        gradient.addColorStop(1, "#0f3460");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, width, height);
+        drawClouds();
+        drawPlatforms();
+        enemies.forEach(drawEnemy);
+        drawPlayer();
+        ctx.fillStyle = "#bb86fc";
+        ctx.font = "32px sans-serif";
+        ctx.shadowColor = "#bb86fc";
+        ctx.shadowBlur = 5;
+        ctx.fillText(`Score: ${score}`, 10, 32);
+        ctx.shadowBlur = 0;
+        for (let i = 0; i < player.lives; i++) drawLifeIcon(10 + i * 40, 48);
+        drawTutorial();
+      }
+      function drawArrow(x, y, dir) {
+        const s = 30;
+        ctx.fillStyle = "#bb86fc";
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + s * dir, y + s);
+        ctx.lineTo(x, y + s * 2);
+        ctx.fill();
+      }
+
+      // Initial startup - start after loading complete
+      function startGameWhenReady() {
+        if (assetsLoaded === totalAssets && ogpInitialized) {
+          initPlatforms();
+          restartGame();
+        } else {
+          // Wait if assets or OGP are not ready yet
+          setTimeout(startGameWhenReady, 100);
+        }
+      }
+
+      // Initialize OGP first, then start checking for readiness
+      async function initializeGame() {
+        try {
+          await OGPManager.initOGP();
+          onOGPInitialized();
+        } catch (error) {
+          console.warn("OGP initialization failed:", error);
+          onOGPInitialized(); // Continue even if OGP fails
+        }
+        startGameWhenReady();
+      }
+
+      initializeGame();
+    </script>
+  </body>
+</html>
